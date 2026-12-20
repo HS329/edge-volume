@@ -30,6 +30,15 @@ int main() {
     startupLocation=SandboxStartup;
     auto open=[] { return CreateDialogParamW(instance,MAKEINTRESOURCEW(IDD_SETTINGS),nullptr,SettingsProc,0); };
     auto click=[](HWND h,int id){SendMessageW(h,WM_COMMAND,id,0);};
+    auto selectLanguage=[](HWND h,int i) {
+        SendDlgItemMessageW(h,IDC_LANGUAGE,CB_SETCURSEL,i,0);
+        SendMessageW(h,WM_COMMAND,MAKEWPARAM(IDC_LANGUAGE,CBN_SELCHANGE),reinterpret_cast<LPARAM>(GetDlgItem(h,IDC_LANGUAGE)));
+    };
+    auto dlgText=[](HWND h,int id=0) {
+        wchar_t text[256]{};
+        if(id) GetDlgItemTextW(h,id,text,256); else GetWindowTextW(h,text,256);
+        return std::wstring(text);
+    };
     const auto foreign=Startup::Child(sandbox,L"Edge Volume.lnk");
     const auto chosen=Startup::Child(sandbox,L"Edge Volume (2).lnk");
     const auto legacy=Startup::Child(sandbox,L"Previously named shortcut.lnk");
@@ -41,6 +50,28 @@ int main() {
            GetDlgItemInt(h,IDC_WIDTH,nullptr,FALSE)!=5 || GetDlgItemInt(h,IDC_STEP,nullptr,FALSE)!=3) return 8;
         for(auto id:{IDC_LEFT,IDC_RIGHT,IDC_TOP,IDC_BOTTOM})
             if(IsDlgButtonChecked(h,id)!=BST_CHECKED) return 9;
+        if(DialogJapanese(h) || dlgText(h)!=L"Edge Volume Settings" || dlgText(h,IDOK)!=L"Save") return 30;
+        selectLanguage(h,1);
+        if(!DialogJapanese(h) || dlgText(h)!=L"Edge Volume 設定" || dlgText(h,IDCANCEL)!=L"キャンセル") return 31;
+        SetDlgItemInt(h,IDC_WIDTH,65,FALSE); click(h,IDOK);
+        if(!IsWindow(h) || dlgText(h,IDC_STATUS).find(L"反応する幅")==std::wstring::npos) return 32;
+        click(h,IDCANCEL);
+        h=open(); if(DialogJapanese(h) || IsJapanese() || dlgText(h,IDC_STARTUP)!=L"Start when I sign in to Windows") return 33;
+        selectLanguage(h,1); click(h,IDOK);
+        if(IsWindow(h) || !IsJapanese() || !Entries().empty()) return 34;
+        settings.store(Defaults); LoadSettings();
+        h=open();
+        if(!IsJapanese() || !DialogJapanese(h) || dlgText(h,IDC_RIGHT)!=L"右" ||
+           GetDlgItemInt(h,IDC_WIDTH,nullptr,FALSE)!=5 || GetDlgItemInt(h,IDC_STEP,nullptr,FALSE)!=3) return 35;
+        click(h,IDC_RESET);
+        if(!DialogJapanese(h)) return 36;
+        selectLanguage(h,0);
+        if(dlgText(h,IDC_WHEEL_TITLE)!=L"Wheel" || dlgText(h,IDC_STARTUP_TITLE)!=L"Startup") return 37;
+        SetDlgItemInt(h,IDC_STEP,101,FALSE); click(h,IDOK);
+        if(dlgText(h,IDC_STATUS).find(L"volume step")==std::wstring::npos) return 38;
+        SetDlgItemInt(h,IDC_STEP,3,FALSE); click(h,IDOK);
+        settings.store(Encode(15,5,3,true,true)); LoadSettings();
+        h=open(); if(IsJapanese() || dlgText(h,IDC_RESET)!=L"Reset defaults") return 39;
         CheckDlgButton(h,IDC_TOP,BST_UNCHECKED); CheckDlgButton(h,IDC_RIGHT,BST_UNCHECKED);
         CheckDlgButton(h,IDC_REVERSE,BST_UNCHECKED);
         SetDlgItemInt(h,IDC_WIDTH,26,FALSE); SetDlgItemInt(h,IDC_STEP,11,FALSE);
@@ -65,7 +96,8 @@ int main() {
         // Adopt a matching, previously renamed legacy shortcut instead of duplicating it.
         if(!MoveFileW(chosen.c_str(),legacy.c_str())) return 19;
         h=open(); if(IsDlgButtonChecked(h,IDC_STARTUP)!=BST_CHECKED) return 20;
-        click(h,IDC_RESET); if(IsDlgButtonChecked(h,IDC_STARTUP)!=BST_CHECKED) return 21;
+        selectLanguage(h,1);
+        click(h,IDC_RESET); if(IsDlgButtonChecked(h,IDC_STARTUP)!=BST_CHECKED || !DialogJapanese(h)) return 21;
         click(h,IDOK);
         if(IsWindow(h) || Entries().size()!=1 || !Exists(legacy) || Exists(chosen)) return 22;
         h=open(); CheckDlgButton(h,IDC_STARTUP,BST_UNCHECKED); click(h,IDCANCEL);

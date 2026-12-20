@@ -3,8 +3,8 @@
 #include <windows.h>
 101 ICON "EdgeVolume.ico"
 1 VERSIONINFO
-FILEVERSION 1,2,0,0
-PRODUCTVERSION 1,2,0,0
+FILEVERSION 1,3,0,0
+PRODUCTVERSION 1,3,0,0
 FILEOS 0x40004L
 FILETYPE 1
 BEGIN
@@ -13,11 +13,11 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "FileDescription", "Edge Volume"
-   VALUE "FileVersion", "1.2.0"
+   VALUE "FileVersion", "1.3.0"
    VALUE "InternalName", "EdgeVolume"
    VALUE "OriginalFilename", "EdgeVolume.exe"
    VALUE "ProductName", "Edge Volume"
-   VALUE "ProductVersion", "1.2.0"
+   VALUE "ProductVersion", "1.3.0"
   END
  END
  BLOCK "VarFileInfo"
@@ -26,30 +26,32 @@ BEGIN
  END
 END
 
-LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
-IDD_SETTINGS DIALOGEX 0, 0, 282, 273
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+IDD_SETTINGS DIALOGEX 0, 0, 282, 297
 STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Edge Volume 設定"
+CAPTION "Edge Volume Settings"
 FONT 9, "Yu Gothic UI", 400, 0, 128
 BEGIN
-    LTEXT "画面の端でホイールを回して音量を調整します。", -1, 12, 10, 260, 14
-    GROUPBOX "有効にする辺", -1, 12, 29, 258, 39
-    CONTROL "上", IDC_TOP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 46, 45, 13
-    CONTROL "下", IDC_BOTTOM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 88, 46, 45, 13
-    CONTROL "左", IDC_LEFT, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 152, 46, 45, 13
-    CONTROL "右", IDC_RIGHT, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 216, 46, 45, 13
-    GROUPBOX "ホイール操作", -1, 12, 77, 258, 96
-    LTEXT "端から反応する幅", -1, 24, 96, 100, 14
-    EDITTEXT IDC_WIDTH, 130, 93, 46, 16, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
-    LTEXT "px   (1 ～ 64)", -1, 183, 96, 80, 14
-    LTEXT "1 目盛りの音量変化", -1, 24, 120, 105, 14
-    EDITTEXT IDC_STEP, 130, 117, 46, 16, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
-    LTEXT "%   (1 ～ 100)", -1, 183, 120, 80, 14
-    CONTROL "方向を反転する（上で音量を下げる）", IDC_REVERSE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 147, 228, 14
-    GROUPBOX "スタートアップ", -1, 12, 180, 258, 36
-    CONTROL "Windows サインイン時に自動起動する", IDC_STARTUP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 194, 228, 14
-    LTEXT "保存するとすぐに反映されます。", IDC_STATUS, 13, 222, 258, 20
-    PUSHBUTTON "初期値に戻す", IDC_RESET, 12, 247, 72, 18
-    DEFPUSHBUTTON "保存", IDOK, 155, 247, 55, 18
-    PUSHBUTTON "キャンセル", IDCANCEL, 215, 247, 55, 18
+    LTEXT "Language / 言語", -1, 13, 11, 85, 15
+    COMBOBOX IDC_LANGUAGE, 105, 8, 112, 55, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "Scroll at a monitor edge to adjust volume.", IDC_INFO, 12, 33, 258, 14
+    GROUPBOX "Active edges", IDC_EDGES_TITLE, 12, 52, 258, 39
+    CONTROL "Top", IDC_TOP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 69, 53, 13
+    CONTROL "Bottom", IDC_BOTTOM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 88, 69, 59, 13
+    CONTROL "Left", IDC_LEFT, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 152, 69, 53, 13
+    CONTROL "Right", IDC_RIGHT, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 216, 69, 48, 13
+    GROUPBOX "Wheel", IDC_WHEEL_TITLE, 12, 100, 258, 96
+    LTEXT "Edge width", IDC_WIDTH_LABEL, 24, 119, 100, 14
+    EDITTEXT IDC_WIDTH, 130, 116, 46, 16, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT "px   (1–64)", -1, 183, 119, 80, 14
+    LTEXT "Volume per notch", IDC_STEP_LABEL, 24, 143, 105, 14
+    EDITTEXT IDC_STEP, 130, 140, 46, 16, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT "%   (1–100)", -1, 183, 143, 80, 14
+    CONTROL "Reverse direction (scroll up to lower volume)", IDC_REVERSE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 170, 236, 14
+    GROUPBOX "Startup", IDC_STARTUP_TITLE, 12, 203, 258, 36
+    CONTROL "Start when I sign in to Windows", IDC_STARTUP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 217, 228, 14
+    LTEXT "Click Save to apply your changes.", IDC_STATUS, 13, 245, 258, 20
+    PUSHBUTTON "Reset defaults", IDC_RESET, 12, 270, 82, 18
+    DEFPUSHBUTTON "Save", IDOK, 155, 270, 55, 18
+    PUSHBUTTON "Cancel", IDCANCEL, 215, 270, 55, 18
 END

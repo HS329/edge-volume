@@ -20,15 +20,40 @@ constexpr wchar_t Name[] = L"Edge Volume";
 constexpr wchar_t Class[] = L"EdgeVolume.Window.8B749192";
 constexpr wchar_t Id[] = L"Local\\EdgeVolume.8B749192";
 enum Side : unsigned { Left=1, Right=2, Top=4, Bottom=8 };
-constexpr unsigned Encode(unsigned mask, unsigned width, unsigned step, bool reversed) {
-    return mask | (width<<4) | (step<<11) | (unsigned(reversed)<<18);
+constexpr unsigned Encode(unsigned mask, unsigned width, unsigned step, bool reversed, bool japanese=false) {
+    return mask | (width<<4) | (step<<11) | (unsigned(reversed)<<18) | (unsigned(japanese)<<19);
 }
 constexpr unsigned Defaults = Encode(15,5,3,true);
 unsigned Width(unsigned v) { return (v>>4)&127; }
 unsigned StepPct(unsigned v) { return (v>>11)&127; }
-bool Valid(unsigned v) { return (v>>19)==0 && Width(v)>=1 && Width(v)<=64 &&
+bool Valid(unsigned v) { return (v>>20)==0 && Width(v)>=1 && Width(v)<=64 &&
                                   StepPct(v)>=1 && StepPct(v)<=100; }
 std::atomic<unsigned> settings{Defaults};
+bool IsJapanese() { return (settings.load(std::memory_order_relaxed)&(1u<<19))!=0; }
+const wchar_t* Text(const wchar_t* en,const wchar_t* ja,bool japanese=IsJapanese()) {
+    return japanese?ja:en;
+}
+bool DialogJapanese(HWND h) {
+    return SendDlgItemMessageW(h,IDC_LANGUAGE,CB_GETCURSEL,0,0)==1;
+}
+void LocalizeDialog(HWND h) {
+    bool ja=DialogJapanese(h);
+    SetWindowTextW(h,Text(L"Edge Volume Settings",L"Edge Volume 設定",ja));
+    struct Label {int id; const wchar_t* en; const wchar_t* ja;};
+    constexpr Label labels[]{
+        {IDC_INFO,L"Scroll at a monitor edge to adjust volume.",L"画面の端でホイールを回して音量を調整します。"},
+        {IDC_EDGES_TITLE,L"Active edges",L"有効にする辺"},
+        {IDC_TOP,L"Top",L"上"},{IDC_BOTTOM,L"Bottom",L"下"},{IDC_LEFT,L"Left",L"左"},{IDC_RIGHT,L"Right",L"右"},
+        {IDC_WHEEL_TITLE,L"Wheel",L"ホイール操作"},
+        {IDC_WIDTH_LABEL,L"Edge width",L"端から反応する幅"},
+        {IDC_STEP_LABEL,L"Volume per notch",L"1 目盛りの音量変化"},
+        {IDC_REVERSE,L"Reverse direction (scroll up to lower volume)",L"方向を反転する（上で音量を下げる）"},
+        {IDC_STARTUP_TITLE,L"Startup",L"スタートアップ"},
+        {IDC_STARTUP,L"Start when I sign in to Windows",L"Windows サインイン時に自動起動する"},
+        {IDC_RESET,L"Reset defaults",L"初期値に戻す"},{IDOK,L"Save",L"保存"},{IDCANCEL,L"Cancel",L"キャンセル"}
+    };
+    for(auto& label:labels) SetDlgItemTextW(h,label.id,Text(label.en,label.ja,ja));
+}
 constexpr wchar_t RegKey[]=L"Software\\EdgeVolume";
 void LoadSettings() {
     DWORD val=0, size=sizeof(val);
@@ -228,7 +253,7 @@ void DrawMeter(HDC target, int width, int height) {
     SetBkMode(dc,TRANSPARENT);
     SetTextColor(dc,RGB(245,249,253));
     if (shownLevel < 0) {
-        DrawTextW(dc,L"音量を変更できません",-1,&full,DT_SINGLELINE|DT_VCENTER|DT_CENTER);
+        DrawTextW(dc,Text(L"Cannot change volume",L"音量を変更できません"),-1,&full,DT_SINGLELINE|DT_VCENTER|DT_CENTER);
     } else {
         const int x = scale(20), w = width-scale(96), y = height/2;
         SetDCBrushColor(dc,RGB(62,82,97));
@@ -315,9 +340,9 @@ bool TrayIcon(DWORD operation) {
     n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     n.hIcon = icon;
     n.uCallbackMessage = Tray;
-    wcscpy_s(n.szTip, paused.load() ? L"Edge Volume ・ 一時停止中" :
-                        hookOK ? L"Edge Volume ・ 画面の端で音量調整" :
-                                 L"Edge Volume ・ 再接続待ち");
+    wcscpy_s(n.szTip, paused.load() ? Text(L"Edge Volume: paused",L"Edge Volume ・ 一時停止中") :
+                        hookOK ? Text(L"Edge Volume: scroll at an edge to change volume",L"Edge Volume ・ 画面の端で音量調整") :
+                                 Text(L"Edge Volume: waiting to reconnect",L"Edge Volume ・ 再接続待ち"));
     return Shell_NotifyIconW(operation,&n) != FALSE;
 }
 void RegisterTray() {
@@ -348,16 +373,22 @@ bool ReadNumber(HWND h,int id,int max,unsigned& out) {
 // The startup checkbox reflects Windows, not a second preference in the registry.
 auto startupLocation = Startup::CurrentLocation;
 Startup::Location settingsLocation;
-bool startupReadable, startupAtOpen;
+bool startupReadable, startupAtOpen, startupBlocked;
+void ShowDialogHint(HWND h) {
+    const bool ja=DialogJapanese(h);
+    const wchar_t* hint=!startupReadable ? Text(L"Startup status unavailable. You can still save other settings.",L"自動起動の状態を確認できません。他の設定は保存できます。",ja) :
+        startupBlocked ? Text(L"Windows has disabled Edge Volume under Startup apps.",L"自動起動は Windows の「スタートアップ アプリ」で無効になっています。",ja) :
+        Text(L"Click Save to apply your changes.",L"保存するとすぐに反映されます。",ja);
+    SetDlgItemTextW(h,IDC_STATUS,hint);
+}
 void ReadStartupControl(HWND h) {
     std::vector<Startup::Item> items; settingsLocation={};
     startupReadable=startupLocation(settingsLocation) && Startup::Inspect(settingsLocation,items);
     startupAtOpen=startupReadable && Startup::Active(items);
+    startupBlocked=startupReadable && !startupAtOpen && !items.empty();
     CheckDlgButton(h,IDC_STARTUP,startupAtOpen?BST_CHECKED:BST_UNCHECKED);
     EnableWindow(GetDlgItem(h,IDC_STARTUP),startupReadable?TRUE:FALSE);
-    if(!startupReadable) SetDlgItemTextW(h,IDC_STATUS,L"自動起動の状態を確認できません。他の設定は保存できます。");
-    else if(!startupAtOpen && !items.empty())
-        SetDlgItemTextW(h,IDC_STATUS,L"自動起動は Windows の「スタートアップ アプリ」で無効になっています。");
+    ShowDialogHint(h);
 }
 INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
     if(msg==WM_INITDIALOG) {
@@ -365,6 +396,10 @@ INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
         SendMessageW(h,WM_SETICON,ICON_SMALL,reinterpret_cast<LPARAM>(icon));
         SendDlgItemMessageW(h,IDC_WIDTH,EM_SETLIMITTEXT,3,0);
         SendDlgItemMessageW(h,IDC_STEP,EM_SETLIMITTEXT,3,0);
+        SendDlgItemMessageW(h,IDC_LANGUAGE,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"English"));
+        SendDlgItemMessageW(h,IDC_LANGUAGE,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"日本語"));
+        SendDlgItemMessageW(h,IDC_LANGUAGE,CB_SETCURSEL,IsJapanese()?1:0,0);
+        LocalizeDialog(h);
         FillSettings(h,settings.load());
         ReadStartupControl(h);
         return TRUE;
@@ -373,14 +408,17 @@ INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
     if(msg==WM_NCDESTROY) { settingsWnd=nullptr; return FALSE; }
     if(msg!=WM_COMMAND) return FALSE;
     switch(LOWORD(wp)) {
+    case IDC_LANGUAGE:
+        if(HIWORD(wp)==CBN_SELCHANGE) { LocalizeDialog(h); ShowDialogHint(h); }
+        return TRUE;
     case IDC_RESET: FillSettings(h,Defaults); return TRUE;
     case IDCANCEL: DestroyWindow(h); return TRUE;
     case IDOK: {
         unsigned width=0,step=0,mask=0;
         bool widthOK=ReadNumber(h,IDC_WIDTH,64,width);
         if(!widthOK || !ReadNumber(h,IDC_STEP,100,step)) {
-            SetDlgItemTextW(h,IDC_STATUS,widthOK ? L"音量は 1 ～ 100 % で指定してください。" :
-                                                    L"反応する幅は 1 ～ 64 px で指定してください。");
+            SetDlgItemTextW(h,IDC_STATUS,widthOK ? Text(L"Enter a volume step from 1 to 100%.",L"音量は 1 ～ 100 % で指定してください。",DialogJapanese(h)) :
+                                                    Text(L"Enter an edge width from 1 to 64 px.",L"反応する幅は 1 ～ 64 px で指定してください。",DialogJapanese(h)));
             HWND bad=GetDlgItem(h,widthOK?IDC_STEP:IDC_WIDTH);
             SetFocus(bad); SendMessageW(bad,EM_SETSEL,0,-1); return TRUE;
         }
@@ -392,19 +430,20 @@ INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
             auto result=Startup::Set(settingsLocation,wantStartup);
             if(result!=Startup::Result::ok) {
                 SetDlgItemTextW(h,IDC_STATUS,result==Startup::Result::windowsDisabled ?
-                    L"Windows 設定の「スタートアップ アプリ」で Edge Volume を有効にしてください。" :
-                    L"自動起動を変更できませんでした。設定は保存されていません。");
+                    Text(L"Enable Edge Volume in Windows Settings > Apps > Startup.",L"Windows 設定の「スタートアップ アプリ」で Edge Volume を有効にしてください。",DialogJapanese(h)) :
+                    Text(L"Could not change startup. Settings were not saved.",L"自動起動を変更できませんでした。設定は保存されていません。",DialogJapanese(h)));
                 return TRUE;
             }
             startupAtOpen=wantStartup;
         }
-        if(!SaveSettings(Encode(mask,width,step,IsDlgButtonChecked(h,IDC_REVERSE)==BST_CHECKED))) {
+        if(!SaveSettings(Encode(mask,width,step,IsDlgButtonChecked(h,IDC_REVERSE)==BST_CHECKED,DialogJapanese(h)))) {
             if(startupChanged) {
-                SetDlgItemTextW(h,IDC_STATUS,L"自動起動を変更しましたが、ホイール設定を保存できませんでした。");
+                SetDlgItemTextW(h,IDC_STATUS,Text(L"Startup changed, but the other settings could not be saved.",L"自動起動を変更しましたが、ホイール設定を保存できませんでした。",DialogJapanese(h)));
                 return TRUE;
             }
-            SetDlgItemTextW(h,IDC_STATUS,L"設定を保存できませんでした。"); return TRUE;
+            SetDlgItemTextW(h,IDC_STATUS,Text(L"Could not save settings.",L"設定を保存できませんでした。",DialogJapanese(h))); return TRUE;
         }
+        if(trayOK && !TrayIcon(NIM_MODIFY)) RegisterTray();
         remainder=0; lastScreen=nullptr;
         DestroyWindow(h); return TRUE;
     }
@@ -414,7 +453,7 @@ INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
 void ShowSettingsWindow() {
     if(!settingsWnd) {
         HWND dlg=CreateDialogParamW(instance,MAKEINTRESOURCEW(IDD_SETTINGS),nullptr,SettingsProc,0);
-        if(!dlg) { MessageBoxW(nullptr,L"設定画面を開けませんでした。",Name,MB_OK|MB_ICONERROR); return; }
+        if(!dlg) { MessageBoxW(nullptr,Text(L"Could not open Settings.",L"設定画面を開けませんでした。"),Name,MB_OK|MB_ICONERROR); return; }
     }
     ShowWindow(settingsWnd,IsIconic(settingsWnd)?SW_RESTORE:SW_SHOW);
     SetForegroundWindow(settingsWnd);
@@ -426,12 +465,12 @@ void Menu() {
     if (!m) return;
     AppendMenuW(m,MF_STRING|MF_GRAYED,0,L"Edge Volume");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,MF_STRING,IDC_SETTINGS,L"設定…");
+    AppendMenuW(m,MF_STRING,IDC_SETTINGS,Text(L"Settings…",L"設定…"));
     SetMenuDefaultItem(m,IDC_SETTINGS,FALSE);
-    AppendMenuW(m,MF_STRING,CmdPause,paused.load() ? L"再開" : L"一時停止");
-    AppendMenuW(m,MF_STRING,CmdRefresh,L"ホイールを再接続");
+    AppendMenuW(m,MF_STRING,CmdPause,paused.load() ? Text(L"Resume",L"再開") : Text(L"Pause",L"一時停止"));
+    AppendMenuW(m,MF_STRING,CmdRefresh,Text(L"Reconnect wheel",L"ホイールを再接続"));
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,MF_STRING,CmdExit,L"終了");
+    AppendMenuW(m,MF_STRING,CmdExit,Text(L"Exit",L"終了"));
     SetForegroundWindow(window);
     auto cmd = TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON|TPM_NONOTIFY,
                               where.x,where.y,0,window,nullptr);
@@ -586,7 +625,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
     if (icon) DestroyIcon(icon);
     CoUninitialize();
     CloseHandle(singleton);
-    if (result && !dry) MessageBoxW(nullptr,L"Edge Volume を開始できませんでした。",Name,MB_OK|MB_ICONERROR);
+    if (result && !dry) MessageBoxW(nullptr,Text(L"Edge Volume could not start.",L"Edge Volume を開始できませんでした。"),Name,MB_OK|MB_ICONERROR);
     return result;
 }
 
