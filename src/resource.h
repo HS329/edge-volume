@@ -10,3 +10,4 @@
 #define IDC_REVERSE 209
 #define IDC_RESET 210
 #define IDC_STATUS 211
+#define IDC_STARTUP 212

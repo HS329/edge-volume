@@ -3,8 +3,8 @@
 #include <windows.h>
 101 ICON "EdgeVolume.ico"
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 FILEOS 0x40004L
 FILETYPE 1
 BEGIN
@@ -13,11 +13,11 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "FileDescription", "Edge Volume"
-   VALUE "FileVersion", "1.1.0"
+   VALUE "FileVersion", "1.2.0"
    VALUE "InternalName", "EdgeVolume"
    VALUE "OriginalFilename", "EdgeVolume.exe"
    VALUE "ProductName", "Edge Volume"
-   VALUE "ProductVersion", "1.1.0"
+   VALUE "ProductVersion", "1.2.0"
   END
  END
  BLOCK "VarFileInfo"
@@ -27,7 +27,7 @@ BEGIN
 END
 
 LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
-IDD_SETTINGS DIALOGEX 0, 0, 282, 236
+IDD_SETTINGS DIALOGEX 0, 0, 282, 273
 STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Edge Volume 設定"
 FONT 9, "Yu Gothic UI", 400, 0, 128
@@ -46,8 +46,10 @@ BEGIN
     EDITTEXT IDC_STEP, 130, 117, 46, 16, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
     LTEXT "%   (1 ～ 100)", -1, 183, 120, 80, 14
     CONTROL "方向を反転する（上で音量を下げる）", IDC_REVERSE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 147, 228, 14
-    LTEXT "保存するとすぐに反映されます。", IDC_STATUS, 13, 182, 260, 15
-    PUSHBUTTON "初期値に戻す", IDC_RESET, 12, 207, 72, 18
-    DEFPUSHBUTTON "保存", IDOK, 155, 207, 55, 18
-    PUSHBUTTON "キャンセル", IDCANCEL, 215, 207, 55, 18
+    GROUPBOX "スタートアップ", -1, 12, 180, 258, 36
+    CONTROL "Windows サインイン時に自動起動する", IDC_STARTUP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 194, 228, 14
+    LTEXT "保存するとすぐに反映されます。", IDC_STATUS, 13, 222, 258, 20
+    PUSHBUTTON "初期値に戻す", IDC_RESET, 12, 247, 72, 18
+    DEFPUSHBUTTON "保存", IDOK, 155, 247, 55, 18
+    PUSHBUTTON "キャンセル", IDCANCEL, 215, 247, 55, 18
 END

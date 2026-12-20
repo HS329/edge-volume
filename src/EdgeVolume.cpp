@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cwchar>
 #include "resource.h"
+#include "Startup.h"
 using Microsoft::WRL::ComPtr;
 
 namespace {
@@ -344,6 +345,20 @@ bool ReadNumber(HWND h,int id,int max,unsigned& out) {
     if(v<1 || v>static_cast<unsigned>(max)) return false;
     out=v; return true;
 }
+// The startup checkbox reflects Windows, not a second preference in the registry.
+auto startupLocation = Startup::CurrentLocation;
+Startup::Location settingsLocation;
+bool startupReadable, startupAtOpen;
+void ReadStartupControl(HWND h) {
+    std::vector<Startup::Item> items; settingsLocation={};
+    startupReadable=startupLocation(settingsLocation) && Startup::Inspect(settingsLocation,items);
+    startupAtOpen=startupReadable && Startup::Active(items);
+    CheckDlgButton(h,IDC_STARTUP,startupAtOpen?BST_CHECKED:BST_UNCHECKED);
+    EnableWindow(GetDlgItem(h,IDC_STARTUP),startupReadable?TRUE:FALSE);
+    if(!startupReadable) SetDlgItemTextW(h,IDC_STATUS,L"自動起動の状態を確認できません。他の設定は保存できます。");
+    else if(!startupAtOpen && !items.empty())
+        SetDlgItemTextW(h,IDC_STATUS,L"自動起動は Windows の「スタートアップ アプリ」で無効になっています。");
+}
 INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
     if(msg==WM_INITDIALOG) {
         settingsWnd=h;
@@ -351,6 +366,7 @@ INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
         SendDlgItemMessageW(h,IDC_WIDTH,EM_SETLIMITTEXT,3,0);
         SendDlgItemMessageW(h,IDC_STEP,EM_SETLIMITTEXT,3,0);
         FillSettings(h,settings.load());
+        ReadStartupControl(h);
         return TRUE;
     }
     if(msg==WM_CLOSE) { DestroyWindow(h); return TRUE; }
@@ -370,7 +386,23 @@ INT_PTR CALLBACK SettingsProc(HWND h,UINT msg,WPARAM wp,LPARAM) {
         }
         const int ids[]{IDC_LEFT,IDC_RIGHT,IDC_TOP,IDC_BOTTOM};
         for(unsigned i=0;i<4;i++) if(IsDlgButtonChecked(h,ids[i])==BST_CHECKED) mask|=1u<<i;
+        bool wantStartup=IsDlgButtonChecked(h,IDC_STARTUP)==BST_CHECKED;
+        bool startupChanged=startupReadable && wantStartup!=startupAtOpen;
+        if(startupChanged) {
+            auto result=Startup::Set(settingsLocation,wantStartup);
+            if(result!=Startup::Result::ok) {
+                SetDlgItemTextW(h,IDC_STATUS,result==Startup::Result::windowsDisabled ?
+                    L"Windows 設定の「スタートアップ アプリ」で Edge Volume を有効にしてください。" :
+                    L"自動起動を変更できませんでした。設定は保存されていません。");
+                return TRUE;
+            }
+            startupAtOpen=wantStartup;
+        }
         if(!SaveSettings(Encode(mask,width,step,IsDlgButtonChecked(h,IDC_REVERSE)==BST_CHECKED))) {
+            if(startupChanged) {
+                SetDlgItemTextW(h,IDC_STATUS,L"自動起動を変更しましたが、ホイール設定を保存できませんでした。");
+                return TRUE;
+            }
             SetDlgItemTextW(h,IDC_STATUS,L"設定を保存できませんでした。"); return TRUE;
         }
         remainder=0; lastScreen=nullptr;
@@ -538,7 +570,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
         return PostMessageW(h,OpenSettings,0,0)?0:5;
     }
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    if (FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED))) return 4;
+    if (FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 4;
     int result = Run();
     paused.store(true);
     if (hookThread) {
