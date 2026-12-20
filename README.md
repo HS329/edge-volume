@@ -1,5 +1,7 @@
 # Edge Volume
 
+[Windows x64 ZIPをダウンロード / Download Windows x64 ZIP](downloads/EdgeVolume-v1.1.0-win-x64.zip?raw=true)
+
 Windows の画面端でホイールを回して、既定の再生デバイスの音量を調整する小さな常駐アプリです。Windows 10 / 11（x64）向け。インストーラー、管理者権限、追加のランタイムは必要ありません。
 
 ## 使い方
